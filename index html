@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pokémon Idle Adventure - Ultimate Edition</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --card-inner: #0f172a;
+            --accent: #ef4444;
+            --gold: #facc15;
+            --hp-green: #22c55e;
+            --hp-yellow: #eab308;
+            --hp-red: #ef4444;
+            --shiny: #f472b6;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body {
+            background-color: var(--bg-color);
+            color: var(--text);
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 { margin: 0 0 10px 0; color: var(--gold); text-shadow: 2px 2px 0 #000; text-align: center; font-size: 1.8rem; }
+        h2 { margin: 0 0 12px 0; font-size: 1.2rem; color: #e2e8f0; border-bottom: 1px solid #334155; padding-bottom: 6px; }
+        .stats-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+            background: var(--card-bg);
+            padding: 10px 20px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            font-weight: bold;
+            font-size: 1rem;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+            border: 1px solid #334155;
+        }
+        .badges-bar {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 15px;
+            min-height: 28px;
+        }
+        .badge {
+            background: #334155;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: #94a3b8;
+            border: 1px solid #475569;
+        }
+        .badge.unlocked {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #fff;
+            border-color: #fde047;
+            font-weight: bold;
+            box-shadow: 0 0 8px rgba(250, 204, 21, 0.4);
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 15px;
+            max-width: 1100px;
+            width: 100%;
+        }
+        @media (max-width: 820px) { .container { grid-template-columns: 1fr; } }
+        .panel {
+            background: var(--card-bg);
+            padding: 18px;
+            border-radius: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            border: 1px solid #334155;
+        }
+        .battle-area {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 360px;
+            position: relative;
+            background: radial-gradient(circle at center, #334155 0%, #1e293b 70%);
+        }
+        .route-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .boss-timer {
+            background: #7f1d1d;
+            color: #fecaca;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            margin-bottom: 6px;
+            display: none;
+        }
+        .enemy-sprite-wrap {
+            position: relative;
+            height: 140px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+        }
+        .enemy-sprite {
+            width: 128px;
+            height: 128px;
+            image-rendering: pixelated;
+            transition: transform 0.08s;
+            filter: drop-shadow(0 8px 8px rgba(0,0,0,0.6));
+        }
+        .enemy-sprite.shiny {
+            filter: drop-shadow(0 0 12px #facc15) drop-shadow(0 0 20px #f472b6);
+        }
+        .enemy-sprite:active { transform: scale(0.88); }
+        .hit-anim { animation: shake 0.12s; }
+        @keyframes shake {
+            0% { transform: translate(0, 0); }
+            25% { transform: translate(-6px, 0); }
+            50% { transform: translate(6px, 0); }
+            75% { transform: translate(-6px, 0); }
+            100% { transform: translate(0, 0); }
+        }
+        .hp-bar-container {
+            width: 85%;
+            height: 22px;
+            background: #020617;
+            border-radius: 11px;
+            overflow: hidden;
+            margin: 8px 0;
+            border: 2px solid #000;
+            position: relative;
+        }
+        .hp-bar {
+            height: 100%;
+            background: var(--hp-green);
+            width: 100%;
+            transition: width 0.08s, background 0.2s;
+        }
+        .hp-text { font-size: 0.9rem; font-weight: bold; }
+        .shiny-tag {
+            color: var(--gold);
+            font-weight: bold;
+            text-shadow: 0 0 6px #ec4899;
+            margin-left: 5px;
+        }
+        button {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 8px 13px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: filter 0.15s, transform 0.08s;
+            font-size: 0.9rem;
+        }
+        button:hover:not(:disabled) { filter: brightness(1.15); }
+        button:active:not(:disabled) { transform: scale(0.95); }
+        button:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
+        .btn-blue { background: #3b82f6; }
+        .btn-green { background: #16a34a; }
+        .btn-purple { background: #9333ea; }
+        .btn-gold { background: #d97706; }
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .tab-btn { background: #334155; color: #cbd5e1; }
+        .tab-btn.active { background: var(--gold); color: #0f172a; }
+        .shop-item, .team-member, .gym-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--card-inner);
+            padding: 10px 12px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            border: 1px solid #334155;
+            gap: 10px;
+        }
+        .scroll-list { max-height: 310px; overflow-y: auto; padding-right: 4px; }
+        .team-sprite { width: 48px; height: 48px; image-rendering: pixelated; }
+        .team-info { display: flex; align-items: center; gap: 10px; }
+        .log {
+            font-size: 0.9rem;
+            color: #e2e8f0;
+            margin-top: 12px;
+            min-height: 22px;
+            background: rgba(0,0,0,0.25);
+            padding: 6px 12px;
+            border-radius: 8px;
+            width: 90%;
+        }
+        .catch-controls { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <h1>⚡ Pokémon Idle Adventure: Kanto Edition ⚡</h1>
+
+    <div class="stats-bar">
+        <div>💰 <span id="money">0</span> ₽</div>
+        <div>🔴 <span id="pokeballs">5</span> Poké Ball</div>
+        <div>🔵 <span id="greatballs">0</span> Mega Ball</div>
+        <div>⚔️ <span id="dps">0</span> DPS</div>
+        <div>👆 <span id="click-dmg">1</span> Click</div>
+        <div>📖 <span id="pokedex-count">1</span>/<span id="pokedex-total">0</span></div>
+    </div>
+
+    <div class="badges-bar" id="badges-bar"></div>
+
+    <div class="container">
+        <!-- Area di Battaglia -->
+        <div class="panel battle-area">
+            <div class="route-controls">
+                <button id="prev-route" onclick="changeRoute(-1)">◀</button>
+                <strong id="route-name">Percorso 1</strong>
+                <button id="next-route" onclick="changeRoute(1)">▶</button>
+                <button id="leave-boss-btn" class="hidden" style="background:#64748b;" onclick="leaveBoss()">Esci dalla Sfida</button>
+            </div>
+
+            <div class="boss-timer" id="boss-timer">⏱️ Tempo rimasto: 30.0s</div>
+            <div id="enemy-title" style="font-size: 0.9rem; color: var(--gold); font-weight: bold;"></div>
+            <div id="enemy-name" style="font-size: 1.4rem; font-weight: bold;">Pidgey</div>
+            
+            <div class="enemy-sprite-wrap" onclick="clickAttack()">
+                <img id="enemy-sprite" class="enemy-sprite" src="" alt="Pokemon">
+            </div>
+            
+            <div class="hp-bar-container">
+                <div class="hp-bar" id="hp-bar"></div>
+            </div>
+            <div class="hp-text" id="hp-text">10 / 10 HP</div>
+
+            <div class="catch-controls" id="catch-controls">
+                <button class="btn-blue" id="catch-btn" onclick="tryCatch('poke')">Poké Ball (<span id="btn-poke-cnt">5</span>)</button>
+                <button class="btn-purple" id="great-btn" onclick="tryCatch('great')">Mega Ball (<span id="btn-great-cnt">0</span>)</button>
+            </div>
+
+            <div class="log" id="battle-log">Clicca sul Pokémon per attaccare!</div>
+        </div>
+
+        <!-- Pannello destro a schede -->
+        <div class="panel">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('shop', this)">🛒 Market</button>
+                <button class="tab-btn" onclick="switchTab('gyms', this)">🏟️ Palestre & Lega</button>
+                <button class="tab-btn" onclick="switchTab('team', this)">🎒 Squadra</button>
+            </div>
+
+            <!-- MARKET -->
+            <div id="tab-shop" class="scroll-list">
+                <div class="shop-item">
+                    <div>
+                        <strong>Poké Ball (x1 / x10)</strong><br>
+                        <small style="color:var(--muted)">Base per catturare Pokémon</small>
+                    </div>
+                    <div style="display:flex; gap:5px;">
+                        <button onclick="buyBall('poke', 1, 25)">25 ₽</button>
+                        <button onclick="buyBall('poke', 10, 220)">x10 (220 ₽)</button>
+                    </div>
+                </div>
+                <div class="shop-item">
+                    <div>
+                        <strong>Mega Ball (x1 / x5)</strong><br>
+                        <small style="color:var(--muted)">+30% probabilità di cattura</small>
+                    </div>
+                    <div style="display:flex; gap:5px;">
+                        <button class="btn-purple" onclick="buyBall('great', 1, 90)">90 ₽</button>
+                        <button class="btn-purple" onclick="buyBall('great', 5, 400)">x5 (400 ₽)</button>
+                    </div>
+                </div>
+                <div class="shop-item">
+                    <div>
+                        <strong>Allenamento Clic (+3 DMG)</strong><br>
+                        <small style="color:var(--muted)">Livello: <span id="click-lvl">1</span></small>
+                    </div>
+                    <button id="buy-click-btn" onclick="buyClickUpgrade()">30 ₽</button>
+                </div>
+                <div class="shop-item">
+                    <div>
+                        <strong>Proteine (+25% DPS Squadra)</strong><br>
+                        <small style="color:var(--muted)">Livello: <span id="protein-lvl">0</span></small>
+                    </div>
+                    <button id="buy-protein-btn" onclick="buyProtein()">120 ₽</button>
+                </div>
+                <div class="shop-item">
+                    <div>
+                        <strong>Auto-Cattura</strong><br>
+                        <small id="autocatch-status" style="color:var(--muted)">Disattivata</small>
+                    </div>
+                    <button id="buy-autocatch-btn" class="btn-green" onclick="buyAutoCatch()">450 ₽</button>
+                </div>
+                <div class="shop-item">
+                    <div>
+                        <strong>Cromamuleto (Shiny x2)</strong><br>
+                        <small id="charm-status" style="color:var(--muted)">Non acquistato</small>
+                    </div>
+                    <button id="buy-charm-btn" class="btn-gold" onclick="buyShinyCharm()">1500 ₽</button>
+                </div>
+            </div>
+
+            <!-- PALESTRE & LEGA -->
+            <div id="tab-gyms" class="scroll-list hidden">
+                <div id="gyms-list"></div>
+            </div>
+
+            <!-- SQUADRA -->
+            <div id="tab-team" class="scroll-list hidden">
+                <div id="team-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <div style="margin-top: 15px; display:flex; gap:10px;">
+        <button style="background: #475569; font-size: 0.8rem;" onclick="saveGame(); logMsg('Gioco salvato!')">Salva Ora</button>
+        <button style="background: #475569; font-size: 0.8rem;" onclick="resetGame()">Resetta Salvataggio</button>
+    </div>
+
+<script>
+    const SPRITE_URL = id => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+    const SHINY_URL  = id => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/${id}.png`;
+
+    // Database Pokémon con evoluzioni (evoTo = id successivo, evoCost = copie richieste)
+    const POKEMON_DB = [
+        // Percorso 1
+        { id: 16, name: "Pidgey", baseHp: 14, baseDmg: 2, reward: 6, route: 1, evoTo: 17, evoCost: 3 },
+        { id: 19, name: "Rattata", baseHp: 12, baseDmg: 2, reward: 5, route: 1, evoTo: 20, evoCost: 3 },
+        { id: 10, name: "Caterpie", baseHp: 10, baseDmg: 1, reward: 4, route: 1, evoTo: 11, evoCost: 3 },
+        // Evoluzioni P1 (non spawnano selvatiche)
+        { id: 17, name: "Pidgeotto", baseHp: 0, baseDmg: 8, reward: 0, route: 0, evoTo: 18, evoCost: 3 },
+        { id: 18, name: "Pidgeot", baseHp: 0, baseDmg: 30, reward: 0, route: 0 },
+        { id: 20, name: "Raticate", baseHp: 0, baseDmg: 9, reward: 0, route: 0 },
+        { id: 11, name: "Metapod", baseHp: 0, baseDmg: 4, reward: 0, route: 0, evoTo: 12, evoCost: 3 },
+        { id: 12, name: "Butterfree", baseHp: 0, baseDmg: 18, reward: 0, route: 0 },
+
+        // Bosco Smeraldo (Route 2)
+        { id: 1, name: "Bulbasaur", baseHp: 45, baseDmg: 6, reward: 18, route: 2, evoTo: 2, evoCost: 3 },
+        { id: 4, name: "Charmander", baseHp: 45, baseDmg: 7, reward: 18, route: 2, evoTo: 5, evoCost: 3 },
+        { id: 7, name: "Squirtle", baseHp: 48, baseDmg: 6, reward: 18, route: 2, evoTo: 8, evoCost: 3 },
+        { id: 25, name: "Pikachu", baseHp: 40, baseDmg: 8, reward: 22, route: 2, evoTo: 26, evoCost: 3 },
+        // Evoluzioni P2
+        { id: 2, name: "Ivysaur", baseHp: 0, baseDmg: 24, reward: 0, route: 0, evoTo: 3, evoCost: 3 },
+        { id: 3, name: "Venusaur", baseHp: 0, baseDmg: 95, reward: 0, route: 0 },
+        { id: 5, name: "Charmeleon", baseHp: 0, baseDmg: 28, reward: 0, route: 0, evoTo: 6, evoCost: 3 },
+        { id: 6, name: "Charizard", baseHp: 0, baseDmg: 110, reward: 0, route: 0 },
+        { id: 8, name: "Wartortle", baseHp: 0, baseDmg: 24, reward: 0, route: 0, evoTo: 9, evoCost: 3 },
+        { id: 9, name: "Blastoise", baseHp: 0, baseDmg: 95, reward: 0, route: 0 },
+        { id: 26, name: "Raichu", baseHp: 0, baseDmg: 32, reward: 0, route: 0 },
+
+        // Monte Luna & Centrale (Route 3)
+        { id: 74, name: "Geodude", baseHp: 110, baseDmg: 15, reward: 48, route: 3, evoTo: 75, evoCost: 3 },
+        { id: 66, name: "Machop", baseHp: 120, baseDmg: 17, reward: 52, route: 3, evoTo: 67, evoCost: 3 },
+        { id: 63, name: "Abra", baseHp: 90, baseDmg: 20, reward: 55, route: 3, evoTo: 64, evoCost: 3 },
+        { id: 75, name: "Graveler", baseHp: 0, baseDmg: 60, reward: 0, route: 0, evoTo: 76, evoCost: 3 },
+        { id: 76, name: "Golem", baseHp: 0, baseDmg: 220, reward: 0, route: 0 },
+        { id: 67, name: "Machoke", baseHp: 0, baseDmg: 68, reward: 0, route: 0, evoTo: 68, evoCost: 3 },
+        { id: 68, name: "Machamp", baseHp: 0, baseDmg: 250, reward: 0, route: 0 },
+        { id: 64, name: "Kadabra", baseHp: 0, baseDmg: 80, reward: 0, route: 0, evoTo: 65, evoCost: 3 },
+        { id: 65, name: "Alakazam", baseHp: 0, baseDmg: 290, reward: 0, route: 0 },
+
+        // Torre Lavandonia (Route 4)
+        { id: 92, name: "Gastly", baseHp: 260, baseDmg: 38, reward: 130, route: 4, evoTo: 93, evoCost: 3 },
+        { id: 143, name: "Snorlax", baseHp: 380, baseDmg: 45, reward: 180, route: 4 },
+        { id: 131, name: "Lapras", baseHp: 340, baseDmg: 42, reward: 160, route: 4 },
+        { id: 93, name: "Haunter", baseHp: 0, baseDmg: 150, reward: 0, route: 0, evoTo: 94, evoCost: 3 },
+        { id: 94, name: "Gengar", baseHp: 0, baseDmg: 520, reward: 0, route: 0 },
+
+        // Grotta Celeste (Route 5)
+        { id: 147, name: "Dratini", baseHp: 600, baseDmg: 85, reward: 380, route: 5, evoTo: 148, evoCost: 3 },
+        { id: 144, name: "Articuno", baseHp: 1100, baseDmg: 140, reward: 700, route: 5 },
+        { id: 145, name: "Zapdos", baseHp: 1100, baseDmg: 145, reward: 700, route: 5 },
+        { id: 146, name: "Moltres", baseHp: 1100, baseDmg: 150, reward: 700, route: 5 },
+        { id: 150, name: "Mewtwo", baseHp: 2200, baseDmg: 320, reward: 1800, route: 5 },
+        { id: 148, name: "Dragonair", baseHp: 0, baseDmg: 330, reward: 0, route: 0, evoTo: 149, evoCost: 3 },
+        { id: 149, name: "Dragonite", baseHp: 0, baseDmg: 1100, reward: 0, route: 0 }
+    ];
+
+    const ROUTES = [
+        { id: 1, name: "Percorso 1 (Prato)", mult: 1 },
+        { id: 2, name: "Bosco Smeraldo", mult: 2 },
+        { id: 3, name: "Monte Luna", mult: 4 },
+        { id: 4, name: "Torre Lavandonia", mult: 8 },
+        { id: 5, name: "Grotta Celeste", mult: 16 }
+    ];
+
+    // 8 Palestre + Superquattro + Campione
+    const GYMS = [
+        { id: "brock", name: "Capopalestra Brock", badge: "Medaglia Sasso", pokeId: 95, pokeName: "Onix", hp: 250, reward: 150, type: "gym" },
+        { id: "misty", name: "Capopalestra Misty", badge: "Medaglia Cascata", pokeId: 121, pokeName: "Starmie", hp: 650, reward: 350, type: "gym" },
+        { id: "surge", name: "Capopalestra Lt. Surge", badge: "Medaglia Tuono", pokeId: 26, pokeName: "Raichu", hp: 1400, reward: 700, type: "gym" },
+        { id: "erika", name: "Capopalestra Erika", badge: "Medaglia Arcobaleno", pokeId: 45, pokeName: "Vileplume", hp: 2800, reward: 1200, type: "gym" },
+        { id: "koga", name: "Capopalestra Koga", badge: "Medaglia Anima", pokeId: 110, pokeName: "Weezing", hp: 5200, reward: 2200, type: "gym" },
+        { id: "sabrina", name: "Capopalestra Sabrina", badge: "Medaglia Palude", pokeId: 65, pokeName: "Alakazam", hp: 9500, reward: 4000, type: "gym" },
+        { id: "blaine", name: "Capopalestra Blaine", badge: "Medaglia Vulcano", pokeId: 59, pokeName: "Arcanine", hp: 16000, reward: 7000, type: "gym" },
+        { id: "giovanni", name: "Capopalestra Giovanni", badge: "Medaglia Terra", pokeId: 112, pokeName: "Rhydon", hp: 28000, reward: 12000, type: "gym" },
+        // Lega Pokémon
+        { id: "lorelei", name: "Superquattro Lorelei", badge: "Ghiaccio", pokeId: 131, pokeName: "Lapras", hp: 48000, reward: 20000, type: "league" },
+        { id: "bruno", name: "Superquattro Bruno", badge: "Lotta", pokeId: 68, pokeName: "Machamp", hp: 75000, reward: 32000, type: "league" },
+        { id: "agatha", name: "Superquattro Agatha", badge: "Spettro", pokeId: 94, pokeName: "Gengar", hp: 115000, reward: 50000, type: "league" },
+        { id: "lance", name: "Superquattro Lance", badge: "Drago", pokeId: 149, pokeName: "Dragonite", hp: 180000, reward: 85000, type: "league" },
+        { id: "blue", name: "Campione Blu", badge: "👑 Campione di Kanto", pokeId: 6, pokeName: "Charizard", hp: 300000, reward: 200000, type: "league" }
+    ];
+
+    let state = {
+        money: 0,
+        pokeballs: 5,
+        greatballs: 0,
+        route: 1,
+        clickLvl: 1,
+        proteinLvl: 0,
+        autoCatch: false,
+        shinyCharm: false,
+        badges: [],
+        team: [
+            { id: 25, count: 1, shiny: false }
+        ]
+    };
+
+    let currentEnemy = null;
+    let activeBoss = null;
+    let bossTimeLeft = 0;
+
+    function getPoke(id) {
+        return POKEMON_DB.find(p => p.id === id);
+    }
+
+    function saveGame() {
+        localStorage.setItem('pokemonIdleUltimate', JSON.stringify(state));
+    }
+
+    function loadGame() {
+        const saved = localStorage.getItem('pokemonIdleUltimate');
+        if (saved) {
+            state = { ...state, ...JSON.parse(saved) };
+        }
+    }
+
+    function resetGame() {
+        if (confirm("Vuoi davvero cancellare tutti i progressi?")) {
+            localStorage.removeItem('pokemonIdleUltimate');
+            location.reload();
+        }
+    }
+
+    // Moltiplicatore medaglie (+15% soldi per ogni medaglia/lega vinta)
+    function getMoneyMult() {
+        return 1 + state.badges.length * 0.15;
+    }
+
+    function getClickDmg() {
+        return (1 + (state.clickLvl - 1) * 3) * (1 + Math.floor(state.badges.length / 2) * 0.5);
+    }
+
+    function getTeamDPS() {
+        let base = 0;
+        state.team.forEach(entry => {
+            const p = getPoke(entry.id);
+            if (!p) return;
+            base += p.baseDmg * entry.count * (entry.shiny ? 3 : 1);
+        });
+        return Math.floor(base * (1 + state.proteinLvl * 0.25));
+    }
+
+    function getClickCost() { return Math.floor(30 * Math.pow(1.42, state.clickLvl - 1)); }
+    function getProteinCost() { return Math.floor(120 * Math.pow(1.6, state.proteinLvl)); }
+
+    // Spawn nemico selvatico
+    function spawnEnemy() {
+        activeBoss = null;
+        bossTimeLeft = 0;
+        document.getElementById('boss-timer').style.display = 'none';
+        document.getElementById('leave-boss-btn').classList.add('hidden');
+        document.getElementById('catch-controls').style.display = 'flex';
+        document.getElementById('enemy-title').innerText = '';
+
+        const pool = POKEMON_DB.filter(p => p.route === state.route);
+        const template = pool[Math.floor(Math.random() * pool.length)];
+        const mult = ROUTES[state.route - 1].mult;
+        const maxHp = Math.floor(template.baseHp * mult);
+        const shinyChance = state.shinyCharm ? (1 / 25) : (1 / 50);
+        const isShiny = Math.random() < shinyChance;
+
+        currentEnemy = {
+            id: template.id,
+            name: template.name,
+            maxHp: maxHp,
+            hp: maxHp,
+            reward: Math.floor(template.reward * mult * (isShiny ? 3 : 1) * getMoneyMult()),
+            isShiny: isShiny
+        };
+        updateBattleUI();
+    }
+
+    // Sfida Palestra / Lega
+    function challengeGym(gymId) {
+        const gym = GYMS.find(g => g.id === gymId);
+        if (!gym) return;
+        activeBoss = gym;
+        bossTimeLeft = 30.0;
+        currentEnemy = {
+            id: gym.pokeId,
+            name: gym.pokeName,
+            maxHp: gym.hp,
+            hp: gym.hp,
+            reward: Math.floor(gym.reward * getMoneyMult()),
+            isShiny: false
+        };
+        document.getElementById('boss-timer').style.display = 'block';
+        document.getElementById('leave-boss-btn').classList.remove('hidden');
+        document.getElementById('catch-controls').style.display = 'none';
+        document.getElementById('enemy-title').innerText = `⚔️ ${gym.name}`;
+        logMsg(`Sfida iniziata contro ${gym.name}! Hai 30 secondi!`);
+        updateBattleUI();
+    }
+
+    function leaveBoss() {
+        logMsg("Ti sei ritirato dalla sfida.");
+        spawnEnemy();
+    }
+
+    function damageEnemy(amount) {
+        if (!currentEnemy) return;
+        currentEnemy.hp -= amount;
+
+        const sprite = document.getElementById('enemy-sprite');
+        sprite.classList.remove('hit-anim');
+        void sprite.offsetWidth;
+        sprite.classList.add('hit-anim');
+
+        if (currentEnemy.hp <= 0) {
+            defeatEnemy();
+        }
+        updateBattleUI();
+    }
+
+    function defeatEnemy() {
+        if (activeBoss) {
+            state.money += currentEnemy.reward;
+            if (!state.badges.includes(activeBoss.id)) {
+                state.badges.push(activeBoss.id);
+                logMsg(`🏆 VITTORIA! Hai battuto ${activeBoss.name} e ottenuto: ${activeBoss.badge}! (+${currentEnemy.reward} ₽)`);
+            } else {
+                logMsg(`Hai battuto di nuovo ${activeBoss.name}! +${currentEnemy.reward} ₽`);
+            }
+            spawnEnemy();
+            updateUI();
+            return;
+        }
+
+        state.money += currentEnemy.reward;
+        logMsg(`Sconfitto ${currentEnemy.isShiny ? '✨ ' : ''}${currentEnemy.name}! +${currentEnemy.reward} ₽`);
+
+        if (state.autoCatch && state.pokeballs > 0) {
+            tryCatch('poke', true);
+        }
+        spawnEnemy();
+        updateUI();
+    }
+
+    function clickAttack() {
+        damageEnemy(Math.ceil(getClickDmg()));
+    }
+
+    function addToTeam(id, shiny) {
+        const existing = state.team.find(t => t.id === id && t.shiny === shiny);
+        if (existing) {
+            existing.count++;
+        } else {
+            state.team.push({ id, count: 1, shiny });
+        }
+    }
+
+    function tryCatch(ballType, isAuto = false) {
+        if (activeBoss) return;
+        if (ballType === 'poke') {
+            if (state.pokeballs <= 0) { if (!isAuto) logMsg("Finite le Poké Ball!"); return; }
+            state.pokeballs--;
+        } else {
+            if (state.greatballs <= 0) { logMsg("Finite le Mega Ball!"); return; }
+            state.greatballs--;
+        }
+
+        const hpRatio = Math.max(0, currentEnemy.hp / currentEnemy.maxHp);
+        const bonus = ballType === 'great' ? 0.3 : 0;
+        const chance = isAuto ? 0.5 : Math.min(0.98, (0.85 - hpRatio * 0.55) + bonus);
+
+        if (Math.random() < chance) {
+            addToTeam(currentEnemy.id, currentEnemy.isShiny);
+            logMsg(`🎉 Catturato ${currentEnemy.isShiny ? '✨ SHINY ' : ''}${currentEnemy.name}!`);
+            spawnEnemy();
+        } else if (!isAuto) {
+            logMsg(`Oh no! ${currentEnemy.name} si è liberato!`);
+        }
+        updateUI();
+    }
+
+    function evolvePokemon(id, shiny) {
+        const entry = state.team.find(t => t.id === id && t.shiny === shiny);
+        const p = getPoke(id);
+        if (!entry || !p || !p.evoTo || entry.count < p.evoCost) return;
+
+        entry.count -= p.evoCost;
+        if (entry.count <= 0) {
+            state.team = state.team.filter(t => !(t.id === id && t.shiny === shiny));
+        }
+        addToTeam(p.evoTo, shiny);
+        const evolved = getPoke(p.evoTo);
+        logMsg(`🌟 Che sorpresa! ${p.name} si è evoluto in ${evolved.name}!`);
+        updateUI();
+    }
+
+    // Negozio
+    function buyBall(type, qty, cost) {
+        if (state.money >= cost) {
+            state.money -= cost;
+            if (type === 'poke') state.pokeballs += qty;
+            else state.greatballs += qty;
+            updateUI();
+        }
+    }
+    function buyClickUpgrade() {
+        const cost = getClickCost();
+        if (state.money >= cost) { state.money -= cost; state.clickLvl++; updateUI(); }
+    }
+    function buyProtein() {
+        const cost = getProteinCost();
+        if (state.money >= cost) { state.money -= cost; state.proteinLvl++; updateUI(); }
+    }
+    function buyAutoCatch() {
+        if (!state.autoCatch && state.money >= 450) { state.money -= 450; state.autoCatch = true; updateUI(); }
+    }
+    function buyShinyCharm() {
+        if (!state.shinyCharm && state.money >= 1500) { state.money -= 1500; state.shinyCharm = true; updateUI(); }
+    }
+
+    function changeRoute(dir) {
+        if (activeBoss) return;
+        const n = state.route + dir;
+        if (n >= 1 && n <= ROUTES.length) { state.route = n; spawnEnemy(); updateUI(); }
+    }
+
+    function switchTab(tabName, btn) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-shop').classList.add('hidden');
+        document.getElementById('tab-gyms').classList.add('hidden');
+        document.getElementById('tab-team').classList.add('hidden');
+        document.getElementById('tab-' + tabName).classList.remove('hidden');
+    }
+
+    function logMsg(msg) {
+        document.getElementById('battle-log').innerText = msg;
+    }
+
+    function updateBattleUI() {
+        if (!currentEnemy) return;
+        document.getElementById('enemy-name').innerHTML = currentEnemy.name + (currentEnemy.isShiny ? '<span class="shiny-tag">✨ SHINY</span>' : '');
+        const img = document.getElementById('enemy-sprite');
+        img.src = currentEnemy.isShiny ? SHINY_URL(currentEnemy.id) : SPRITE_URL(currentEnemy.id);
+        img.className = 'enemy-sprite' + (currentEnemy.isShiny ? ' shiny' : '');
+
+        const pct = Math.max(0, (currentEnemy.hp / currentEnemy.maxHp) * 100);
+        const bar = document.getElementById('hp-bar');
+        bar.style.width = pct + '%';
+        bar.style.background = pct > 50 ? 'var(--hp-green)' : (pct > 20 ? 'var(--hp-yellow)' : 'var(--hp-red)');
+        document.getElementById('hp-text').innerText = `${Math.max(0, Math.ceil(currentEnemy.hp))} / ${currentEnemy.maxHp} HP`;
+    }
+
+    function updateUI() {
+        document.getElementById('money').innerText = state.money.toLocaleString('it-IT');
+        document.getElementById('pokeballs').innerText = state.pokeballs;
+        document.getElementById('greatballs').innerText = state.greatballs;
+        document.getElementById('btn-poke-cnt').innerText = state.pokeballs;
+        document.getElementById('btn-great-cnt').innerText = state.greatballs;
+        document.getElementById('dps').innerText = getTeamDPS().toLocaleString('it-IT');
+        document.getElementById('click-dmg').innerText = Math.ceil(getClickDmg()).toLocaleString('it-IT');
+
+        const uniqueSpecies = new Set(state.team.map(t => t.id)).size;
+        document.getElementById('pokedex-count').innerText = uniqueSpecies;
+        document.getElementById('pokedex-total').innerText = POKEMON_DB.length;
+
+        document.getElementById('route-name').innerText = ROUTES[state.route - 1].name;
+        document.getElementById('prev-route').disabled = state.route === 1 || !!activeBoss;
+        document.getElementById('next-route').disabled = state.route === ROUTES.length || !!activeBoss;
+
+        document.getElementById('click-lvl').innerText = state.clickLvl;
+        document.getElementById('buy-click-btn').innerText = `${getClickCost().toLocaleString('it-IT')} ₽`;
+        document.getElementById('protein-lvl').innerText = state.proteinLvl;
+        document.getElementById('buy-protein-btn').innerText = `${getProteinCost().toLocaleString('it-IT')} ₽`;
+
+        if (state.autoCatch) {
+            document.getElementById('autocatch-status').innerText = "Attiva (50% al KO)";
+            document.getElementById('buy-autocatch-btn').disabled = true;
+            document.getElementById('buy-autocatch-btn').innerText = "Attiva";
+        }
+        if (state.shinyCharm) {
+            document.getElementById('charm-status').innerText = "Attivo (1 su 25)";
+            document.getElementById('buy-charm-btn').disabled = true;
+            document.getElementById('buy-charm-btn').innerText = "Attivo";
+        }
+
+        // Medaglie
+        const badgesBar = document.getElementById('badges-bar');
+        badgesBar.innerHTML = '';
+        GYMS.forEach(g => {
+            const won = state.badges.includes(g.id);
+            const span = document.createElement('span');
+            span.className = 'badge' + (won ? ' unlocked' : '');
+            span.innerText = won ? `🏅 ${g.badge}` : `🔒 ${g.badge}`;
+            badgesBar.appendChild(span);
+        });
+
+        // Lista Palestre & Lega
+        const gymsList = document.getElementById('gyms-list');
+        gymsList.innerHTML = '';
+        GYMS.forEach((g, idx) => {
+            const won = state.badges.includes(g.id);
+            const prevWon = idx === 0 || state.badges.includes(GYMS[idx - 1].id);
+            const div = document.createElement('div');
+            div.className = 'gym-item';
+            div.innerHTML = `
+                <div>
+                    <strong style="color:${g.type === 'league' ? 'var(--gold)' : '#fff'}">${g.name}</strong><br>
+                    <small style="color:var(--muted)">Boss: ${g.pokeName} (${g.hp.toLocaleString('it-IT')} HP) • Premio: ${g.reward.toLocaleString('it-IT')} ₽</small>
+                </div>
+                <button class="${won ? 'btn-green' : (g.type === 'league' ? 'btn-gold' : '')}" ${!prevWon ? 'disabled' : ''} onclick="challengeGym('${g.id}')">
+                    ${won ? 'Rivincita' : (!prevWon ? 'Bloccata' : 'Sfida!')}
+                </button>
+            `;
+            gymsList.appendChild(div);
+        });
+
+        // Squadra
+        const teamList = document.getElementById('team-list');
+        teamList.innerHTML = '';
+        state.team.sort((a, b) => (getPoke(b.id).baseDmg * (b.shiny ? 3 : 1)) - (getPoke(a.id).baseDmg * (a.shiny ? 3 : 1)));
+        state.team.forEach(entry => {
+            const p = getPoke(entry.id);
+            if (!p) return;
+            const totalDmg = p.baseDmg * entry.count * (entry.shiny ? 3 : 1);
+            const canEvo = p.evoTo && entry.count >= p.evoCost;
+            const div = document.createElement('div');
+            div.className = 'team-member';
+            div.innerHTML = `
+                <div class="team-info">
+                    <img class="team-sprite" src="${entry.shiny ? SHINY_URL(p.id) : SPRITE_URL(p.id)}" alt="${p.name}">
+                    <div>
+                        <strong>${p.name} ${entry.shiny ? '✨' : ''}</strong> (x${entry.count})<br>
+                        <small style="color:var(--muted)">⚔️ ${totalDmg.toLocaleString('it-IT')} DPS base</small>
+                    </div>
+                </div>
+                ${p.evoTo ? `<button class="btn-green" ${!canEvo ? 'disabled' : ''} onclick="evolvePokemon(${entry.id}, ${entry.shiny})">
+                    Evolvi (${entry.count}/${p.evoCost})
+                </button>` : `<small style="color:var(--gold)">Max</small>`}
+            `;
+            teamList.appendChild(div);
+        });
+    }
+
+    // Avvio
+    loadGame();
+    spawnEnemy();
+    updateUI();
+
+    // Game Loop (10 tick/sec)
+    setInterval(() => {
+        const dps = getTeamDPS();
+        if (dps > 0) damageEnemy(dps / 10);
+
+        if (activeBoss) {
+            bossTimeLeft -= 0.1;
+            document.getElementById('boss-timer').innerText = `⏱️ Tempo rimasto: ${Math.max(0, bossTimeLeft).toFixed(1)}s`;
+            if (bossTimeLeft <= 0) {
+                logMsg(`Tempo scaduto contro ${activeBoss.name}! Potenzia la squadra e riprova.`);
+                spawnEnemy();
+                updateUI();
+            }
+        }
+    }, 100);
+
+    setInterval(saveGame, 5000);
+</script>
+</body>
+</html>
